@@ -194,10 +194,23 @@ and `tasks.clear()`. Both forms mix in one action list:
 </button>
 ```
 
-Only arithmetic expressions (`+ - * / %`, unary `-`) are coerced automatically.
-For anything else, or when the target signal is ambiguous, use an explicit
-`set_value(target, expr)`. Method names shadow field access on expressions, so
-read a literal field named `push` with `expr.field("push")`.
+A block of expression statements in an `on:` brace is lowered to an ordered
+action list, so the two forms below are equivalent:
+
+```python
+<button on:click={[tasks.clear(), count.set(0)]}>Reset</button>
+<button on:click={
+    tasks.clear()
+    count.set(0)
+}>Reset</button>
+```
+
+Assignments and other statements are rejected there; keep build-time Python
+outside the JSX view. Only arithmetic expressions (`+ - * / %`, unary `-`) are
+coerced automatically. For anything else, or when the target signal is
+ambiguous, use an explicit `set_value(target, expr)`. Method names shadow field
+access on expressions, so read a literal field named `push` with
+`expr.field("push")`.
 
 `EventValue` helpers:
 

@@ -32,6 +32,7 @@ from .ast import (
 )
 from .jsx import jsx as _velo_jsx
 from .sugar import rewrite as _rewrite_sugar
+from .sugar import rewrite_event_blocks as _rewrite_event_blocks
 
 
 def _walk(value: Any):
@@ -140,7 +141,7 @@ def load_module(path: Path) -> types.ModuleType:
     import pyjsx.auto_setup  # type: ignore[import-not-found]
 
     path = path.resolve()
-    source = path.read_text(encoding="utf-8")
+    source = _rewrite_event_blocks(path.read_text(encoding="utf-8"))
     code = _rewrite_sugar(pyjsx.transpile(source))
 
     module_name = f"_velo_pyjsx_{abs(hash(path)):x}"

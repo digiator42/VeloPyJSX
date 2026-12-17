@@ -432,6 +432,96 @@ def App():
     }
 
 
+def test_statement_style_event_block(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+count = signal("count", 0)
+tasks = signal("tasks", [])
+
+def App():
+    return (
+        <main>
+            <button on:click={
+                tasks.push({"id": 1})
+                count.set(0)
+            }>Reset</button>
+        </main>
+    )
+""",
+    )
+
+    ops = view["root"]["v"]["children"][0]["v"]["events"][0]["action"]
+    assert [op["op"] for op in ops] == ["Push", "Set"]
+    assert ops[1]["v"]["target"] == "count"
+    assert validate_view(view) == []
+
+
+def test_camel_case_event_block(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+count = signal("count", 0)
+
+def App():
+    return <button onClick={
+        count.add(1)
+        count.add(2)
+    }>Go</button>
+""",
+    )
+
+    event = view["root"]["v"]["events"][0]
+    assert event["event"] == "click"
+    assert len(event["action"]) == 2
+
+
+def test_single_multiline_event_expression_is_untouched(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+tasks = signal("tasks", [])
+
+def App():
+    return (
+        <button on:click={
+            tasks.push({
+                "id": 1,
+            })
+        }>Add</button>
+    )
+""",
+    )
+
+    ops = view["root"]["v"]["events"][0]["action"]
+    assert len(ops) == 1
+    assert ops[0]["op"] == "Push"
+
+
+def test_statement_block_rejects_assignments(tmp_path):
+    with pytest.raises(VeloError, match="may only contain expressions"):
+        _build(
+            tmp_path,
+            """
+from velo_pyjsx import signal
+
+count = signal("count", 0)
+
+def App():
+    return <button on:click={
+        x = 1
+        count.set(x)
+    }>Bad</button>
+""",
+        )
+
+
 def test_chained_and_membership_comparisons(tmp_path):
     view = _build(
         tmp_path,

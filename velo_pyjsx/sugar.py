@@ -8,6 +8,7 @@ keeps its normal ``and`` / ``or`` / ``not`` / f-string semantics.
 from __future__ import annotations
 
 import ast
+import textwrap
 
 from .ast import VeloError
 
@@ -136,3 +137,126 @@ def rewrite(code: str) -> str:
     tree = _ReactiveSugar().visit(ast.parse(code))
     ast.fix_missing_locations(tree)
     return ast.unparse(tree)
+
+
+def _skip_string(source: str, start: int) -> int:
+    quote = source[start]
+    size = len(source)
+    if source.startswith(quote * 3, start):
+        end = start + 3
+        while end < size:
+            if source.startswith(quote * 3, end):
+                return end + 3
+            end += 2 if source[end] == "\\" else 1
+        return size
+    end = start + 1
+    while end < size:
+        if source[end] == "\\":
+            end += 2
+        elif source[end] == quote or source[end] == "\n":
+            return end + 1
+        else:
+            end += 1
+    return size
+
+
+def _matching_brace(source: str, opening: int) -> int | None:
+    depth = 0
+    index = opening
+    size = len(source)
+    while index < size:
+        char = source[index]
+        if char in "'\"":
+            index = _skip_string(source, index)
+            continue
+        if char == "#":
+            while index < size and source[index] != "\n":
+                index += 1
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return None
+
+
+def _is_event_name(name: str) -> bool:
+    lowered = name.lower()
+    if lowered.startswith("on:") or lowered.startswith("on-"):
+        return True
+    return name.startswith("on") and len(name) > 2 and name[2].isupper()
+
+
+def _event_braces(source: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    index = 0
+    size = len(source)
+    while index < size:
+        char = source[index]
+        if char in "'\"":
+            index = _skip_string(source, index)
+            continue
+        if char == "#":
+            while index < size and source[index] != "\n":
+                index += 1
+            continue
+        if char.isalpha() or char == "_":
+            end = index
+            while end < size and (source[end].isalnum() or source[end] in "_:-"):
+                end += 1
+            name = source[index:end]
+            cursor = end
+            while cursor < size and source[cursor] in " \t":
+                cursor += 1
+            if cursor < size and source[cursor] == "=":
+                cursor += 1
+                while cursor < size and source[cursor] in " \t\r\n":
+                    cursor += 1
+                if cursor < size and source[cursor] == "{" and _is_event_name(name):
+                    closing = _matching_brace(source, cursor)
+                    if closing is not None:
+                        spans.append((cursor, closing))
+                        index = closing + 1
+                        continue
+            index = end
+            continue
+        index += 1
+    return spans
+
+
+def rewrite_event_blocks(source: str) -> str:
+    """Lower a multi-statement ``on:`` block to an ordered action tuple.
+
+    JSX braces hold one expression, so PyJSX copies a block of expression
+    statements verbatim into a dict value and Python rejects it. Rewriting those
+    statements into a tuple makes the bridge's existing action list handle them.
+    """
+
+    spans = _event_braces(source)
+    if not spans:
+        return source
+
+    pieces: list[str] = []
+    last = 0
+    for opening, closing in spans:
+        body = textwrap.dedent(source[opening + 1 : closing])
+        try:
+            tree = ast.parse(body, mode="exec")
+        except SyntaxError:
+            continue
+        if len(tree.body) < 2:
+            continue
+        if any(not isinstance(stmt, ast.Expr) for stmt in tree.body):
+            raise VeloError("an on: block may only contain expressions, one per line")
+
+        replacement = "(" + ", ".join(
+            ast.unparse(stmt.value) for stmt in tree.body
+        ) + ",)"
+        pieces.append(source[last : opening + 1])
+        pieces.append(replacement)
+        last = closing
+    pieces.append(source[last:])
+    return "".join(pieces)

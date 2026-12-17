@@ -72,6 +72,15 @@ signal, which assigns the result back to that signal:
 <button on:click={[tasks.clear(), count.set(0)]}>Reset</button>
 ```
 
+Several actions can also be written as statements inside the braces:
+
+```python
+<button on:click={
+    tasks.clear()
+    count.set(0)
+}>Reset</button>
+```
+
 Signals expose `set`, `add`, `sub`, `mul`, `div`, `rem`, `toggle`, `push`
 (`append`), `insert`, `remove`, `extend`, `update` (map patch), and `clear`.
 The free functions (`add(count)`, `push(tasks, x)`,
