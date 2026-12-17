@@ -432,6 +432,42 @@ def App():
     }
 
 
+def test_chained_and_membership_comparisons(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+count = signal("count", 5)
+items = signal("items", [1, 2, 3])
+name = signal("name", "Ada")
+
+def App():
+    return (
+        <main>
+            <span class:mid={0 < count < 10}>{count}</span>
+            <span class:has={2 in items}>x</span>
+            <span class:none={7 not in items}>y</span>
+            <span class:isnone={name is None}>z</span>
+            <span class:notnone={name is not None}>w</span>
+        </main>
+    )
+""",
+    )
+
+    when = [
+        child["v"]["attrs"][0]["value"]["v"]["when"]
+        for child in view["root"]["v"]["children"]
+    ]
+    assert when[0]["e"] == "And"
+    assert [item["v"]["op"] for item in when[0]["v"]] == ["lt", "lt"]
+    assert when[1]["v"]["op"] == "in"
+    assert when[2]["v"]["op"] == "not_in"
+    assert when[3]["v"]["op"] == "eq"
+    assert when[4]["v"]["op"] == "ne"
+    assert validate_view(view) == []
+
+
 def test_list_and_map_signal_methods(tmp_path):
     view = _build(
         tmp_path,

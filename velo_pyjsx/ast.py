@@ -449,7 +449,7 @@ def arith(op: str, left: Any, right: Any) -> Expr:
 
 
 def cmp(op: str, left: Any, right: Any) -> Expr:
-    if op not in {"eq", "ne", "lt", "le", "gt", "ge"}:
+    if op not in {"eq", "ne", "lt", "le", "gt", "ge", "in", "not_in"}:
         raise VeloError(f"unknown comparison op {op!r}")
     return Expr(
         {

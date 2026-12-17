@@ -13,6 +13,7 @@ from .ast import VeloError
 
 _FMT = "__velo_fmt"
 _COND = "__velo_cond"
+_CMP = "__velo_cmp"
 _AND = "__velo_and"
 _OR = "__velo_or"
 _NOT = "__velo_not"
@@ -20,6 +21,30 @@ _NOT = "__velo_not"
 
 def _call(name: str, args: list[ast.expr]) -> ast.Call:
     return ast.Call(func=ast.Name(id=name, ctx=ast.Load()), args=args, keywords=[])
+
+
+def _compare_name(op: ast.cmpop) -> str:
+    if isinstance(op, ast.Eq):
+        return "eq"
+    if isinstance(op, ast.NotEq):
+        return "ne"
+    if isinstance(op, ast.Lt):
+        return "lt"
+    if isinstance(op, ast.LtE):
+        return "le"
+    if isinstance(op, ast.Gt):
+        return "gt"
+    if isinstance(op, ast.GtE):
+        return "ge"
+    if isinstance(op, ast.In):
+        return "in"
+    if isinstance(op, ast.NotIn):
+        return "not_in"
+    if isinstance(op, ast.Is):
+        return "eq"
+    if isinstance(op, ast.IsNot):
+        return "ne"
+    raise VeloError(f"unsupported comparison {type(op).__name__}")
 
 
 class _ReactiveSugar(ast.NodeTransformer):
@@ -68,6 +93,29 @@ class _ReactiveSugar(ast.NodeTransformer):
             return node
         name = _AND if isinstance(node.op, ast.And) else _OR
         return _call(name, list(node.values))
+
+    def visit_Compare(self, node: ast.Compare) -> ast.AST:
+        node = self.generic_visit(node)
+        if not self._jsx_depth:
+            return node
+        needs_rewrite = len(node.ops) > 1 or any(
+            isinstance(op, (ast.In, ast.NotIn, ast.Is, ast.IsNot))
+            for op in node.ops
+        )
+        if not needs_rewrite:
+            return node
+
+        parts: list[ast.expr] = []
+        left = node.left
+        for op, right in zip(node.ops, node.comparators):
+            parts.append(
+                _call(
+                    _CMP,
+                    [ast.Constant(value=_compare_name(op)), left, right],
+                )
+            )
+            left = right
+        return parts[0] if len(parts) == 1 else _call(_AND, parts)
 
     def visit_IfExp(self, node: ast.IfExp) -> ast.AST:
         node = self.generic_visit(node)

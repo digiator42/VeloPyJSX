@@ -255,8 +255,10 @@ def App():
 
 Inside JSX expression braces, f-strings, `and`, `or`, `not`, and
 `a if cond else b` are lowered at build time to `fmt`, `and_`, `or_`, `not_`,
-and `cond`. Python outside a view keeps its normal semantics. Reactive
-f-strings support plain `{value}` only — no `!r` or format specs; use
+and `cond`. Chained comparisons (`0 < count < 10`) become an `and_` of pairwise
+comparisons; `in` / `not in` and `is` / `is not` lower to `eq` / `ne` and the
+membership comparisons. Python outside a view keeps its normal semantics.
+Reactive f-strings support plain `{value}` only — no `!r` or format specs; use
 `fmt(...)` when you need those.
 
 ## Behaviour and limits

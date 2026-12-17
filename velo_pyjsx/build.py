@@ -20,6 +20,7 @@ from .ast import (
     _declare_handler,
     _ensure_signal,
     and_ as _and,
+    cmp as _cmp,
     cond as _cond,
     current_context,
     fmt as _fmt,
@@ -151,6 +152,7 @@ def load_module(path: Path) -> types.ModuleType:
         {
             "__velo_fmt": _fmt,
             "__velo_cond": _cond,
+            "__velo_cmp": _cmp,
             "__velo_and": _and,
             "__velo_or": _or,
             "__velo_not": _not,
