@@ -178,6 +178,18 @@ class Expr:
 
     append = push
 
+    def insert(self, index: int, value: Any) -> EventOp:
+        return insert(self, index, value)
+
+    def remove(self, value: Any) -> EventOp:
+        return remove(self, value)
+
+    def extend(self, values: Any) -> EventOp:
+        return extend(self, values)
+
+    def update(self, values: Any) -> EventOp:
+        return patch(self, values)
+
     def clear(self) -> EventOp:
         return clear(self)
 
@@ -872,6 +884,63 @@ def clear(signal_name: Any) -> EventOp:
     name = _signal_id(signal_name)
     _ensure_signal_default(name, [], kind="list")
     return EventOp({"op": "Clear", "v": {"target": name}})
+
+
+def insert(signal_name: Any, index: int, value: Any) -> EventOp:
+    name = _signal_id(signal_name)
+    _ensure_signal_default(name, [], kind="list")
+    return EventOp(
+        {
+            "op": "Insert",
+            "v": {
+                "target": name,
+                "index": int(index),
+                "value": _event_value(value),
+            },
+        }
+    )
+
+
+def remove(signal_name: Any, value: Any) -> EventOp:
+    name = _signal_id(signal_name)
+    _ensure_signal_default(name, [], kind="list")
+    return EventOp(
+        {"op": "Remove", "v": {"target": name, "value": _event_value(value)}}
+    )
+
+
+def extend(signal_name: Any, values: Iterable[Any]) -> EventOp:
+    name = _signal_id(signal_name)
+    _ensure_signal_default(name, [], kind="list")
+    if not isinstance(values, (list, tuple)):
+        raise VeloError("extend() needs a list or tuple of values")
+    return EventOp(
+        {
+            "op": "Extend",
+            "v": {
+                "target": name,
+                "values": [_event_value(value) for value in values],
+            },
+        }
+    )
+
+
+def patch(signal_name: Any, values: Mapping[str, Any]) -> EventOp:
+    name = _signal_id(signal_name)
+    _ensure_signal_default(name, {}, kind="map")
+    if not isinstance(values, Mapping):
+        raise VeloError("update() needs a mapping of key/value entries")
+    return EventOp(
+        {
+            "op": "Patch",
+            "v": {
+                "target": name,
+                "values": {
+                    str(key): _event_value(value) for key, value in values.items()
+                },
+            },
+        }
+    )
 
 
 def _declare_handler(name: str) -> dict[str, Any]:

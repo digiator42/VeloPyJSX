@@ -432,6 +432,50 @@ def App():
     }
 
 
+def test_list_and_map_signal_methods(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+tasks = signal("tasks", ["a"])
+settings = signal("settings", {"theme": "dark"})
+
+def App():
+    return (
+        <div>
+            <button on:click={tasks.insert(1, "b")}>Insert</button>
+            <button on:click={tasks.remove("a")}>Remove</button>
+            <button on:click={tasks.extend(["c", "d"])}>Extend</button>
+            <button on:click={settings.update({"lang": "en"})}>Update</button>
+        </div>
+    )
+""",
+    )
+
+    ops = [
+        child["v"]["events"][0]["action"][0] for child in view["root"]["v"]["children"]
+    ]
+    assert [op["op"] for op in ops] == ["Insert", "Remove", "Extend", "Patch"]
+    assert ops[0]["v"]["target"] == "tasks"
+    assert ops[0]["v"]["index"] == 1
+    assert ops[2]["v"]["values"][0]["d"] == {"e": "Str", "v": "c"}
+    assert ops[3]["v"]["values"]["lang"]["d"] == {"e": "Str", "v": "en"}
+    assert validate_view(view) == []
+
+
+def test_collection_free_functions_match_methods():
+    from velo_pyjsx import extend, insert, patch, remove, reset_context, signal
+
+    reset_context()
+    tasks = signal("tasks", [])
+    settings = signal("settings", {})
+    assert insert(tasks, 0, 1).to_json() == tasks.insert(0, 1).to_json()
+    assert remove(tasks, 1).to_json() == tasks.remove(1).to_json()
+    assert extend(tasks, [1, 2]).to_json() == tasks.extend([1, 2]).to_json()
+    assert patch(settings, {"a": 1}).to_json() == settings.update({"a": 1}).to_json()
+
+
 def test_reactive_fstring_rejects_format_spec(tmp_path):
     with pytest.raises(VeloError, match="format specs"):
         _build(

@@ -56,7 +56,17 @@ def _declarations(value: Any) -> tuple[list[str], list[str], list[str]]:
         op = item.get("op")
         payload = item.get("v")
         if isinstance(payload, dict):
-            if op in {"Set", "Update", "Toggle", "Push", "Clear"}:
+            if op in {
+                "Set",
+                "Update",
+                "Toggle",
+                "Push",
+                "Clear",
+                "Insert",
+                "Remove",
+                "Extend",
+                "Patch",
+            }:
                 target = payload.get("target")
                 if target and target not in writes:
                     writes.append(target)

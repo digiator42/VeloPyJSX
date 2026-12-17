@@ -180,8 +180,9 @@ A bare arithmetic expression in `on:` assigns the result back to the signal it
 reads, so `on:click={count * 2}` is equivalent to
 `on:click={set_value(count, count * 2)}`. Signals also carry the actions as
 methods: `count.add(1)`, `count.mul(2)`, `count.set(0)`, `count.toggle()`,
-`tasks.push({...})` / `tasks.append({...})`, and `tasks.clear()`. Both forms mix
-in one action list:
+`tasks.push({...})` / `tasks.append({...})`, `tasks.insert(0, x)`,
+`tasks.remove(x)`, `tasks.extend([...])`, `settings.update({...})` (map patch),
+and `tasks.clear()`. Both forms mix in one action list:
 
 ```python
 <button on:click={[

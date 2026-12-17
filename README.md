@@ -73,7 +73,8 @@ signal, which assigns the result back to that signal:
 ```
 
 Signals expose `set`, `add`, `sub`, `mul`, `div`, `rem`, `toggle`, `push`
-(`append`), and `clear`. The free functions (`add(count)`, `push(tasks, x)`,
+(`append`), `insert`, `remove`, `extend`, `update` (map patch), and `clear`.
+The free functions (`add(count)`, `push(tasks, x)`,
 `set_value(...)`) still work. Non-arithmetic bare expressions in `on:` are
 rejected — use `set_value(target, expr)` when the target is ambiguous.
 
