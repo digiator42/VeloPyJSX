@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from velo_pyjsx import build_file, to_json, validate_view
+from velo_pyjsx import VeloError, build_file, to_json, validate_view
 
 
 def _build(tmp_path, source: str, *, name: str = "page"):
@@ -294,3 +294,154 @@ def test_delivered_veloasm_example_builds():
     assert view["payload"]["app"]["v"]["title"]["v"] == "PyJSX Tasks"
     assert view["root"]["n"] == "Element"
     assert view["root"]["v"]["tag"] == "main"
+
+
+def test_signal_methods_and_bare_event_expression(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+count = signal("count", 2)
+tasks = signal("tasks", [])
+
+def App():
+    return (
+        <div>
+            <button on:click={count * 2}>Double</button>
+            <button on:click={tasks.push({"id": 1})}>Add</button>
+            <button on:click={count.mul(3)}>Triple</button>
+            <button on:click={count.set(0)}>Reset</button>
+            <button on:click={tasks.clear()}>Clear</button>
+        </div>
+    )
+""",
+    )
+
+    buttons = view["root"]["v"]["children"]
+    double = buttons[0]["v"]["events"][0]["action"]
+    assert double == [
+        {
+            "op": "Set",
+            "v": {
+                "target": "count",
+                "value": {
+                    "k": "Expr",
+                    "d": {
+                        "e": "Arith",
+                        "v": {
+                            "op": "mul",
+                            "l": {"e": "Signal", "v": {"id": "count", "path": []}},
+                            "r": {"e": "Num", "v": 2.0},
+                        },
+                    },
+                },
+            },
+        }
+    ]
+
+    pushed = buttons[1]["v"]["events"][0]["action"]
+    assert pushed[0]["op"] == "Push"
+    assert pushed[0]["v"]["target"] == "tasks"
+    assert '"id"' in json.dumps(pushed[0]["v"]["value"])
+
+    tripled = buttons[2]["v"]["events"][0]["action"]
+    assert tripled[0] == {
+        "op": "Update",
+        "v": {
+            "target": "count",
+            "op": "mul",
+            "by": {"k": "Expr", "d": {"e": "Num", "v": 3.0}},
+        },
+    }
+
+    assert buttons[3]["v"]["events"][0]["action"][0]["op"] == "Set"
+    assert buttons[4]["v"]["events"][0]["action"][0]["op"] == "Clear"
+    assert validate_view(view) == []
+
+
+def test_bare_non_arithmetic_event_expression_is_rejected(tmp_path):
+    with pytest.raises(VeloError, match="must be arithmetic"):
+        _build(
+            tmp_path,
+            """
+from velo_pyjsx import signal
+
+count = signal("count", 0)
+
+def App():
+    return <button on:click={count > 0}>Bad</button>
+""",
+        )
+
+
+def test_python_sugar_inside_jsx(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+from velo_pyjsx import signal
+
+count = signal("count", 1)
+label = signal("label", "a")
+ok = signal("ok", True)
+
+def App():
+    return (
+        <main>
+            <p>{f"Clicked {count} times"}</p>
+            <span class:hot={count > 0 and ok}>{label}</span>
+            <em>{count if ok else label}</em>
+            <b>{not ok}</b>
+        </main>
+    )
+""",
+    )
+
+    children = view["root"]["v"]["children"]
+    fmt = children[0]["v"]["children"][0]["v"]
+    assert fmt["e"] == "Format"
+    assert [part["e"] for part in fmt["v"]["parts"]] == ["Str", "Signal", "Str"]
+    assert fmt["v"]["parts"][0]["v"] == "Clicked "
+
+    class_toggle = children[1]["v"]["attrs"][0]["value"]["v"]["when"]
+    assert class_toggle["e"] == "And"
+    assert [item["e"] for item in class_toggle["v"]] == ["Cmp", "Signal"]
+
+    assert children[2]["v"]["children"][0]["v"]["e"] == "Cond"
+    assert children[3]["v"]["children"][0]["v"]["e"] == "Not"
+    assert validate_view(view) == []
+
+
+def test_build_time_python_is_untouched(tmp_path):
+    view = _build(
+        tmp_path,
+        """
+name = "Ada"
+flag = True
+other = False
+title = f"Hi {name}" if flag and not other else "none"
+
+def App():
+    return <p>{title}</p>
+""",
+    )
+
+    assert view["root"]["v"]["children"][0]["v"] == {
+        "e": "Str",
+        "v": "Hi Ada",
+    }
+
+
+def test_reactive_fstring_rejects_format_spec(tmp_path):
+    with pytest.raises(VeloError, match="format specs"):
+        _build(
+            tmp_path,
+            """
+from velo_pyjsx import signal
+
+count = signal("count", 1)
+
+def App():
+    return <p>{f"{count:.2f}"}</p>
+""",
+        )

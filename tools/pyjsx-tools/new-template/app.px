@@ -1,0 +1,14 @@
+# coding: jsx
+from velo_pyjsx import jsx, signal
+
+count = signal("count", 0)
+
+
+def App():
+    return (
+        <main class="app">
+            <h1>__NAME__</h1>
+            <p>{f"Clicked {count} times"}</p>
+            <button on:click={count + 1}>Increment</button>
+        </main>
+    )

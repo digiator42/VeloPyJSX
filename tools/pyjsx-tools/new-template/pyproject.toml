@@ -1,0 +1,6 @@
+[project]
+name = "__SLUG__"
+version = "0.1.0"
+description = "A PyJSX view mounted by a Veloasm WASM viewer"
+requires-python = ">=3.10"
+dependencies = ["velo-pyjsx>=0.1"]

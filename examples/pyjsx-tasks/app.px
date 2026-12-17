@@ -1,17 +1,5 @@
 # coding: jsx
-from velo_pyjsx import (
-    For,
-    Show,
-    add,
-    clear,
-    fmt,
-    jsx,
-    payload,
-    push,
-    set_payload,
-    set_value,
-    signal,
-)
+from velo_pyjsx import For, Show, fmt, jsx, payload, set_payload, signal
 
 set_payload("app", {"title": "PyJSX Tasks", "owner": "Veloasm"})
 
@@ -35,7 +23,7 @@ def App():
             </header>
 
             <section class="counter">
-                <button on:click={add(clicks)}>Increment</button>
+                <button on:click={clicks + 1}>Increment</button>
                 <span class:hot={clicks > 0}>{fmt("Clicks: ", clicks)}</span>
             </section>
 
@@ -48,9 +36,9 @@ def App():
                 <button
                     disabled={draft == ""}
                     on:click={[
-                        push(tasks, {"id": next_id, "label": draft}),
-                        add(next_id, 1),
-                        set_value(draft, ""),
+                        tasks.push({"id": next_id, "label": draft}),
+                        next_id + 1,
+                        draft.set(""),
                     ]}
                 >
                     Add task
@@ -71,7 +59,7 @@ def App():
             </ul>
 
             <footer class="actions">
-                <button on:click={clear(tasks)}>Clear all</button>
+                <button on:click={tasks.clear()}>Clear all</button>
             </footer>
         </main>
     )

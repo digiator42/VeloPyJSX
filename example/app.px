@@ -1,17 +1,5 @@
 # coding: jsx
-from velo_pyjsx import (
-    For,
-    Show,
-    clear,
-    fmt,
-    jsx,
-    payload,
-    push,
-    remote,
-    set_payload,
-    set_value,
-    signal,
-)
+from velo_pyjsx import For, Show, fmt, jsx, payload, remote, set_payload, signal
 
 set_payload("library", {"name": "Field Notes", "owner": "Ada"})
 
@@ -72,7 +60,7 @@ def App():
                 </label>
                 <button
                     disabled={title == ""}
-                    on:click={push(books, {"id": 0, "title": title, "author": author})}
+                    on:click={books.append({"id": 0, "title": title, "author": author})}
                 >
                     Add book
                 </button>
@@ -93,8 +81,8 @@ def App():
 
             <footer class="actions">
                 <span class:saved={status == "Saved"}>{status}</span>
-                <button on:click={[save, set_value(status, "Saved")]}>Save list</button>
-                <button on:click={[clear(books), set_value(status, "Cleared")]}>
+                <button on:click={[save, status.set("Saved")]}>Save list</button>
+                <button on:click={[books.clear(), status.set("Cleared")]}>
                     Clear list
                 </button>
             </footer>

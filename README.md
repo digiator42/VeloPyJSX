@@ -36,17 +36,20 @@ cargo run --manifest-path tools/pyjsx-tools/Cargo.toml --bin velopyjsx -- \
 cargo run --manifest-path tools/pyjsx-tools/Cargo.toml --bin velopyjsx -- dev app.px
 ```
 
+`velopyjsx new my-app` scaffolds a Python-first project (`app.px`, `pyproject.toml`,
+`run.py`, CSS) that builds with `python run.py`.
+
 `app.px`:
 
 ```python
 # coding: jsx
-from velo_pyjsx import jsx, add, fmt, signal
+from velo_pyjsx import jsx, fmt, signal
 
 count = signal("count", 0)
 
 def App():
     return (
-        <button on:click={add(count)}>
+        <button on:click={count + 1}>
             {fmt("clicked ", count, " times")}
         </button>
     )
@@ -56,6 +59,23 @@ Important: import `jsx` from `velo_pyjsx`, **not** from `pyjsx`. PyJSX resolves
 `jsx` from the module globals; the PyJSX version returns HTML strings, this one
 returns AST nodes. `build_file` injects the right `jsx` into the entry module,
 but imported `.px` modules must import it themselves.
+
+## Event actions
+
+An `on:` handler accepts event ops, or a bare arithmetic expression over a
+signal, which assigns the result back to that signal:
+
+```python
+<button on:click={count + 1}>Increment</button>
+<button on:click={count * 2}>Double</button>
+<button on:click={tasks.push({"id": next_id, "label": draft})}>Add task</button>
+<button on:click={[tasks.clear(), count.set(0)]}>Reset</button>
+```
+
+Signals expose `set`, `add`, `sub`, `mul`, `div`, `rem`, `toggle`, `push`
+(`append`), and `clear`. The free functions (`add(count)`, `push(tasks, x)`,
+`set_value(...)`) still work. Non-arithmetic bare expressions in `on:` are
+rejected — use `set_value(target, expr)` when the target is ambiguous.
 
 ## CLI
 
@@ -80,7 +100,7 @@ python -m velo_pyjsx build SOURCE
 | `<div class="x">` | `Node::Element` + static `Attr` |
 | `{expr}` | `Node::Text` |
 | `<>...</>` | `Node::Fragment` |
-| `on:click={add(count)}` | `EventBinding` with `EventOp::Update` |
+| `on:click={count + 1}` | `EventBinding` with `EventOp::Set` (or `Update` via `count.add()`) |
 | `class:active={flag}` | `AttrValue::ClassToggle` |
 | `style={{"color": c}}` | `AttrValue::Bound` (`Format`) or static |
 | `bind:value={sig}` | `AttrValue::BindValue` |

@@ -18,6 +18,13 @@ const VELO_INDEX: &str = include_str!("../python-template/index.html");
 const VELO_LIB: &str = include_str!("../python-template/lib.rs");
 const VELO_DEFAULT_CSS: &str = include_str!("../python-template/default.css");
 
+const NEW_APP_PX: &str = include_str!("../new-template/app.px");
+const NEW_APP_CSS: &str = include_str!("../new-template/app.css");
+const NEW_PYPROJECT: &str = include_str!("../new-template/pyproject.toml");
+const NEW_README: &str = include_str!("../new-template/README.md");
+const NEW_RUN: &str = include_str!("../new-template/run.py");
+const NEW_GITIGNORE: &str = include_str!("../new-template/.gitignore");
+
 #[derive(Parser)]
 #[command(
     name = "velopyjsx",
@@ -47,6 +54,15 @@ struct BuildOptions {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Scaffold a new PyJSX app from the template
+    New {
+        /// Name of the new app (used as directory name)
+        name: String,
+
+        /// Parent directory for the new app (defaults to the current directory)
+        #[arg(long, value_name = "DIR")]
+        dir: Option<PathBuf>,
+    },
     /// Build a .px view into a Veloasm WASM bundle
     Build {
         /// Python/JSX source file (.px or # coding: jsx .py)
@@ -68,9 +84,58 @@ enum Commands {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::New { name, dir } => cmd_new(&name, dir.as_deref()),
         Commands::Build { source, options } => cmd_build(&source, &options),
         Commands::Dev { source, options } => cmd_dev(&source, &options),
     }
+}
+
+fn cmd_new(name: &str, dir: Option<&Path>) -> Result<()> {
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        anyhow::bail!(
+            "Invalid name '{}': use only alphanumeric, dash, or underscore",
+            name
+        );
+    }
+
+    let cwd = env::current_dir().context("Failed to determine current directory")?;
+    let root = match dir {
+        Some(dir) if dir.is_absolute() => dir.to_path_buf(),
+        Some(dir) => cwd.join(dir),
+        None => cwd,
+    };
+    let target = root.join(name);
+    if target.exists() {
+        anyhow::bail!("{} already exists", target.display());
+    }
+    fs::create_dir_all(&target)
+        .with_context(|| format!("Failed to create {}", target.display()))?;
+
+    let slug = slug(name);
+    let files = [
+        ("app.px", NEW_APP_PX),
+        ("app.css", NEW_APP_CSS),
+        ("pyproject.toml", NEW_PYPROJECT),
+        ("README.md", NEW_README),
+        ("run.py", NEW_RUN),
+        (".gitignore", NEW_GITIGNORE),
+    ];
+    for (file, template) in files {
+        let content = template
+            .replace("__NAME__", name)
+            .replace("__SLUG__", &slug);
+        fs::write(target.join(file), content)
+            .with_context(|| format!("Failed to write {}", target.join(file).display()))?;
+    }
+
+    println!("  Created PyJSX app '{}' at {}", name, target.display());
+    println!("  Next steps:");
+    println!("    cd {}", name);
+    println!("    python run.py");
+    Ok(())
 }
 
 fn cmd_dev(source: &Path, options: &BuildOptions) -> Result<()> {
@@ -271,19 +336,24 @@ fn viewer_package_name(source: &Path) -> String {
         .file_stem()
         .and_then(|value| value.to_str())
         .unwrap_or("view");
-    let mut slug = String::new();
-    for ch in stem.chars() {
+    format!("velopyjsx-view-{}", slug(stem))
+}
+
+fn slug(value: &str) -> String {
+    let mut out = String::new();
+    for ch in value.chars() {
         if ch.is_ascii_alphanumeric() {
-            slug.push(ch.to_ascii_lowercase());
-        } else if !slug.ends_with('-') {
-            slug.push('-');
+            out.push(ch.to_ascii_lowercase());
+        } else if !out.ends_with('-') {
+            out.push('-');
         }
     }
-    let slug = slug.trim_matches('-');
-    format!(
-        "velopyjsx-view-{}",
-        if slug.is_empty() { "view" } else { slug }
-    )
+    let out = out.trim_matches('-');
+    if out.is_empty() {
+        "view".to_string()
+    } else {
+        out.to_string()
+    }
 }
 
 fn default_python() -> String {

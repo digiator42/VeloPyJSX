@@ -50,13 +50,13 @@ signals/handlers, rejects non-portable nodes, and prints the SSR HTML. See
 
 ```python
 # coding: jsx
-from velo_pyjsx import jsx, add, fmt, signal
+from velo_pyjsx import jsx, fmt, signal
 
 count = signal("count", 0)
 
 def App():
     return (
-        <button on:click={add(count)}>
+        <button on:click={count + 1}>
             {fmt("clicked ", count, " times")}
         </button>
     )
@@ -81,7 +81,7 @@ accept zero arguments and return a node.
 | `<div class="card">` | `Node::Element` + `AttrValue::Static` |
 | `{expr}` | `Node::Text` |
 | `<>...</>` | `Node::Fragment` |
-| `on:click={add(count)}` | `EventBinding` + `EventOp::Update` |
+| `on:click={count + 1}` | `EventBinding` + `EventOp::Set` (`count.add()` → `Update`) |
 | `class:active={flag}` | `AttrValue::ClassToggle` |
 | `style={{"color": c}}` | `AttrValue::Bound` (`Expr::Format`) |
 | `bind:value={sig}` | `AttrValue::BindValue` |
@@ -169,10 +169,34 @@ def App():
     )
 ```
 
-Available helpers: `add`, `sub`, `toggle`, `set_value`, `push`, `clear`,
-`call`, `navigate`, `debounce`, `allow_default`; `target()`, `target_text()`,
-and `response()` read DOM/server values. `handler("name")` references a
-client-local handler.
+Available helpers: `add`, `sub`, `mul`, `div`, `rem`, `update`, `toggle`,
+`set_value`, `push`, `clear`, `call`, `navigate`, `debounce`, `allow_default`;
+`target()`, `target_text()`, and `response()` read DOM/server values.
+`handler("name")` references a client-local handler.
+
+### Pythonic event sugar
+
+A bare arithmetic expression in `on:` assigns the result back to the signal it
+reads, so `on:click={count * 2}` is equivalent to
+`on:click={set_value(count, count * 2)}`. Signals also carry the actions as
+methods: `count.add(1)`, `count.mul(2)`, `count.set(0)`, `count.toggle()`,
+`tasks.push({...})` / `tasks.append({...})`, and `tasks.clear()`. Both forms mix
+in one action list:
+
+```python
+<button on:click={[
+    tasks.push({"id": next_id, "label": draft}),
+    next_id + 1,
+    draft.set(""),
+]}>
+    Add task
+</button>
+```
+
+Only arithmetic expressions (`+ - * / %`, unary `-`) are coerced automatically.
+For anything else, or when the target signal is ambiguous, use an explicit
+`set_value(target, expr)`. Method names shadow field access on expressions, so
+read a literal field named `push` with `expr.field("push")`.
 
 `EventValue` helpers:
 
@@ -225,6 +249,14 @@ def App():
 ```
 
 `--payload user='{"name":"Ada"}'` adds or overrides a key from the CLI.
+
+## Writing normal Python inside JSX
+
+Inside JSX expression braces, f-strings, `and`, `or`, `not`, and
+`a if cond else b` are lowered at build time to `fmt`, `and_`, `or_`, `not_`,
+and `cond`. Python outside a view keeps its normal semantics. Reactive
+f-strings support plain `{value}` only — no `!r` or format specs; use
+`fmt(...)` when you need those.
 
 ## Behaviour and limits
 

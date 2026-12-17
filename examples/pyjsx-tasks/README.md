@@ -46,7 +46,7 @@ Requires Python 3.10+, Rust/wasm32 target, trunk, and `velo-pyjsx`.
 ## What it shows
 
 - `signal(...)` declarations auto-discovered from reads and writes
-- `on:click` with multi-op actions (`push` + `add` + `set_value`)
+- `on:click` with Pythonic actions (`tasks.push(...)`, `next_id + 1`, `draft.set("")`)
 - `fmt(...)`, `class:hot`, `disabled`, `bind:value`, `ref`
 - `<Show>` with a reactive `fallback`, `<For>` with a keyed body
 - `payload(...)` static data injected at build time with `set_payload`

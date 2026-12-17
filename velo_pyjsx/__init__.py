@@ -4,12 +4,12 @@ Import `jsx` from this package, not from `pyjsx`: PyJSX compiles `<div>` into
 `jsx(...)` and resolves that name from the module globals. This package's
 `jsx` turns the call into an AST node instead of an HTML string.
 
-    from velo_pyjsx import jsx, signal, add, build_view
+    from velo_pyjsx import jsx, signal, build_view
 
     def App():
         count = signal("count", 0)
         return (
-            <button on:click={add(count)}>
+            <button on:click={count + 1}>
                 clicked {count} times
             </button>
         )
@@ -45,6 +45,7 @@ from .ast import (
     cond,
     current_context,
     debounce,
+    div,
     each,
     element,
     fmt,
@@ -55,6 +56,7 @@ from .ast import (
     loop_item,
     member,
     missing,
+    mul,
     navigate,
     not_,
     or_,
@@ -63,6 +65,7 @@ from .ast import (
     push,
     query,
     raw,
+    rem,
     remote,
     reset_context,
     response,
@@ -80,6 +83,7 @@ from .ast import (
     text,
     to_node,
     toggle,
+    update,
     value_expr,
     value_json,
 )
@@ -117,6 +121,7 @@ __all__ = [
     "cond",
     "current_context",
     "debounce",
+    "div",
     "each",
     "element",
     "fmt",
@@ -128,6 +133,7 @@ __all__ = [
     "loop_item",
     "member",
     "missing",
+    "mul",
     "navigate",
     "not_",
     "or_",
@@ -137,6 +143,7 @@ __all__ = [
     "push",
     "query",
     "raw",
+    "rem",
     "remote",
     "reset_context",
     "response",
@@ -155,6 +162,7 @@ __all__ = [
     "to_json",
     "to_node",
     "toggle",
+    "update",
     "validate_view",
     "value_expr",
     "value_json",

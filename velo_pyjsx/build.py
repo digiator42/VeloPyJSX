@@ -19,12 +19,18 @@ from .ast import (
     VNode,
     _declare_handler,
     _ensure_signal,
+    and_ as _and,
+    cond as _cond,
     current_context,
+    fmt as _fmt,
+    not_ as _not,
+    or_ as _or,
     reset_context,
     to_node,
     value_json,
 )
 from .jsx import jsx as _velo_jsx
+from .sugar import rewrite as _rewrite_sugar
 
 
 def _walk(value: Any):
@@ -124,13 +130,22 @@ def load_module(path: Path) -> types.ModuleType:
 
     path = path.resolve()
     source = path.read_text(encoding="utf-8")
-    code = pyjsx.transpile(source)
+    code = _rewrite_sugar(pyjsx.transpile(source))
 
     module_name = f"_velo_pyjsx_{abs(hash(path)):x}"
     module = types.ModuleType(module_name)
     module.__file__ = str(path)
     module.__package__ = ""
     module.__dict__["jsx"] = _velo_jsx
+    module.__dict__.update(
+        {
+            "__velo_fmt": _fmt,
+            "__velo_cond": _cond,
+            "__velo_and": _and,
+            "__velo_or": _or,
+            "__velo_not": _not,
+        }
+    )
     sys.modules[module_name] = module
 
     directory = str(path.parent)

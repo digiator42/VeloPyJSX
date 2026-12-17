@@ -152,6 +152,35 @@ class Expr:
     def or_(self, *others: Any) -> Expr:
         return or_(self, *others)
 
+    def set(self, value: Any) -> EventOp:
+        return set_value(self, value)
+
+    def add(self, by: Any = 1) -> EventOp:
+        return add(self, by)
+
+    def sub(self, by: Any = 1) -> EventOp:
+        return sub(self, by)
+
+    def mul(self, by: Any) -> EventOp:
+        return mul(self, by)
+
+    def div(self, by: Any) -> EventOp:
+        return div(self, by)
+
+    def rem(self, by: Any) -> EventOp:
+        return rem(self, by)
+
+    def toggle(self) -> EventOp:
+        return toggle(self)
+
+    def push(self, value: Any) -> EventOp:
+        return push(self, value)
+
+    append = push
+
+    def clear(self) -> EventOp:
+        return clear(self)
+
     def _arith(self, op: str, other: Any) -> Expr:
         return arith(op, self, other)
 
@@ -738,6 +767,38 @@ def _signal_id(value: Any) -> str:
     raise VeloError("an event target must be a signal name or a root signal expression")
 
 
+def _primary_signal(data: Any) -> str | None:
+    if isinstance(data, dict):
+        if data.get("e") == "Signal" and not data.get("v", {}).get("path"):
+            return data["v"].get("id")
+        for item in data.values():
+            found = _primary_signal(item)
+            if found is not None:
+                return found
+    elif isinstance(data, (list, tuple)):
+        for item in data:
+            found = _primary_signal(item)
+            if found is not None:
+                return found
+    return None
+
+
+def _bare_action(value: Expr) -> Action:
+    data = value.to_json()
+    if data.get("e") not in {"Signal", "Arith", "Neg"}:
+        raise VeloError(
+            "a bare on: expression must be arithmetic, e.g. `count * 2`; "
+            "use set_value(...) or count.set(...) for other values"
+        )
+    target = _primary_signal(data)
+    if target is None:
+        raise VeloError(
+            "a bare on: expression needs a signal; use set_value(...) with an "
+            "explicit target instead"
+        )
+    return Action([set_value(target, value)])
+
+
 def _event_value(value: Any) -> dict[str, Any]:
     if isinstance(value, EventValue):
         return value.data
@@ -756,26 +817,37 @@ def value_expr(value: Any) -> EventValue:
     return EventValue({"k": "Expr", "d": _expr_json(value)})
 
 
-def add(signal_name: Any, by: Any = 1) -> EventOp:
+def update(signal_name: Any, op: str, by: Any = 1) -> EventOp:
+    if op not in {"add", "sub", "mul", "div", "rem"}:
+        raise VeloError(f"unknown update op {op!r}")
     name = _signal_id(signal_name)
     _ensure_signal_default(name, 0.0)
     return EventOp(
         {
             "op": "Update",
-            "v": {"target": name, "op": "add", "by": _event_value(by)},
+            "v": {"target": name, "op": op, "by": _event_value(by)},
         }
     )
+
+
+def add(signal_name: Any, by: Any = 1) -> EventOp:
+    return update(signal_name, "add", by)
 
 
 def sub(signal_name: Any, by: Any = 1) -> EventOp:
-    name = _signal_id(signal_name)
-    _ensure_signal_default(name, 0.0)
-    return EventOp(
-        {
-            "op": "Update",
-            "v": {"target": name, "op": "sub", "by": _event_value(by)},
-        }
-    )
+    return update(signal_name, "sub", by)
+
+
+def mul(signal_name: Any, by: Any) -> EventOp:
+    return update(signal_name, "mul", by)
+
+
+def div(signal_name: Any, by: Any) -> EventOp:
+    return update(signal_name, "div", by)
+
+
+def rem(signal_name: Any, by: Any) -> EventOp:
+    return update(signal_name, "rem", by)
 
 
 def toggle(signal_name: Any) -> EventOp:
@@ -864,6 +936,8 @@ def as_action(value: Any) -> Action:
         return value
     if isinstance(value, EventOp):
         return Action([value])
+    if isinstance(value, Expr):
+        return _bare_action(value)
     if isinstance(value, Handler):
         return Action([call(value)])
     if isinstance(value, (list, tuple)):
