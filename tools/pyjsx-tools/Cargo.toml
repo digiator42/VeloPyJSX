@@ -1,0 +1,19 @@
+[package]
+name = "velopyjsx"
+version = "0.1.0"
+edition = "2021"
+description = "Build and serve PyJSX views on the Veloasm shared AST"
+license = "MIT"
+
+[[bin]]
+name = "velopyjsx"
+path = "src/main.rs"
+
+[[bin]]
+name = "pyjsx_check"
+path = "src/bin/pyjsx_check.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+velo_ast = { path = "../../../Veloasm/crates/ast", features = ["serde"] }
