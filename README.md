@@ -39,6 +39,10 @@ cargo run --manifest-path tools/pyjsx-tools/Cargo.toml --bin velopyjsx -- dev ap
 `velopyjsx new my-app` scaffolds a Python-first project (`app.px`, `pyproject.toml`,
 `run.py`, CSS) that builds with `python run.py`.
 
+[`examples/velo-cafe`](examples/velo-cafe) is a full storefront that exercises
+the Python-native syntax: f-strings, chained comparisons, `in` / `not in`,
+ternaries, statement-style event blocks, and collection signal methods.
+
 `app.px`:
 
 ```python

@@ -10,7 +10,22 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = Path(os.environ.get("VELOPYJSX_PATH", HERE.parent / "VeloPyJSX")).resolve()
+
+
+def _repo_root() -> Path:
+    configured = os.environ.get("VELOPYJSX_PATH")
+    if configured:
+        return Path(configured).resolve()
+    candidates = [HERE.parent / "VeloPyJSX"]
+    if len(HERE.parents) > 1:
+        candidates.append(HERE.parents[1])
+    for candidate in candidates:
+        if (candidate / "tools" / "pyjsx-tools" / "Cargo.toml").is_file():
+            return candidate.resolve()
+    return candidates[0].resolve()
+
+
+REPO = _repo_root()
 TOOLS = REPO / "tools" / "pyjsx-tools" / "Cargo.toml"
 
 

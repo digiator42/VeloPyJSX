@@ -1,0 +1,116 @@
+# coding: jsx
+from velo_pyjsx import For, Show, fmt, jsx, payload, remote, set_payload, signal
+
+set_payload(
+    "menu",
+    [
+        {"id": "latte", "name": "Latte", "price": 4.5, "stock": 6},
+        {"id": "tea", "name": "Green Tea", "price": 3.0, "stock": 2},
+        {"id": "cookie", "name": "Cookie", "price": 2.5, "stock": 8},
+        {"id": "decaf", "name": "Decaf", "price": 4.0, "stock": 0},
+    ],
+)
+
+cart = signal("cart", [])
+shots = signal("shots", 1)
+promo = signal("promo", "")
+settings = signal("settings", {"currency": "$"})
+only_available = signal("only_available", True)
+order = remote(
+    "place_order",
+    "/api/orders",
+    method="POST",
+    writes="cart",
+    body={"items": cart, "promo": promo},
+)
+
+
+def Money(value, children=None):
+    return <span class="money">{fmt(settings["currency"], value)}</span>
+
+
+def Product(item, children=None):
+    return (
+        <article class:low={0 < item.stock < 3}>
+            <div class="row">
+                <h3>{item.name}</h3>
+                <Money value={item.price} />
+            </div>
+            <p class:out={item.stock == 0}>
+                {f"{item.stock} left" if item.stock > 0 else "sold out"}
+            </p>
+            <button
+                disabled={item.stock == 0 or not only_available}
+                on:click={
+                    cart.push(item.id)
+                    shots.set(1)
+                }
+            >
+                Add to cart
+            </button>
+        </article>
+    )
+
+
+def App():
+    return (
+        <main class="cafe">
+            <header class="hero">
+                <p class="eyebrow">PyJSX → velo_ast → WASM</p>
+                <h1>Velo Café</h1>
+                <p>A whole UI authored in Python. No Python runtime in the browser.</p>
+            </header>
+
+            <section class="toolbar">
+                <label>
+                    <input type="checkbox" bind:checked={only_available} />
+                    "Only available"
+                </label>
+                <button
+                    on:click={settings.update(
+                        {"currency": "€" if settings["currency"] == "$" else "$"}
+                    )}
+                >
+                    Toggle currency
+                </button>
+            </section>
+
+            <section class="grid">
+                <For each={payload("menu")} key={lambda item: item.id}>
+                    {lambda item: <Product item={item} />}
+                </For>
+            </section>
+
+            <section class="cart">
+                <h2>Your order</h2>
+                <input bind:value={promo} placeholder="Promo code" ref="promo-input" />
+
+                <ul class="items">
+                    <For each={cart} key={lambda id: id}>
+                        {lambda id: <li>{fmt("• ", id)}</li>}
+                    </For>
+                </ul>
+
+                <Show when={cart} fallback={<p class="empty">Nothing in the cart yet.</p>}>
+                    <p class="summary">
+                        {fmt("Items: ", cart, " · shots: ", shots)}
+                    </p>
+                </Show>
+
+                <div class="actions">
+                    <button on:click={shots + 1}>More shots</button>
+                    <button on:click={shots * 2}>Double</button>
+                    <button
+                        on:click={
+                            cart.clear()
+                            promo.set("")
+                            shots.set(1)
+                        }
+                    >
+                        Reset order
+                    </button>
+                    <button on:click={order}>Place order (remote)</button>
+                </div>
+            </section>
+        </main>
+    )
